@@ -3,6 +3,7 @@ import { Icon } from "./icons.jsx";
 import { Badge, Button, EmptyState, Eyebrow, Panel, PanelHeader } from "./ui.jsx";
 import LoadingState from "./LoadingState.jsx";
 import CaseFilters from "./CaseFilters.jsx";
+import MetricCard from "./MetricCard.jsx";
 import { compactId, label, statusSummary } from "./formatters.js";
 
 const stages = [
@@ -41,10 +42,10 @@ export default function Dashboard({ stats, cases, samples, health, loading, onCr
     </div>
 
     <div className="metric-grid">
-      <Metric icon="layers" label="Total cases" value={stats.total} detail="Across all workflows" />
-      <Metric icon="pulse" label="Active work" value={stats.open} detail="Still moving forward" tone="cyan" />
-      <Metric icon="shield" label="Awaiting review" value={stats.approvals} detail="Human decisions needed" tone="amber" />
-      <Metric icon="check" label="Resolved" value={stats.resolved} detail="Validated outcomes" tone="violet" />
+      <MetricCard icon="layers" label="Total cases" value={stats.total} detail="Across all workflows" />
+      <MetricCard icon="pulse" label="Active work" value={stats.open} detail="Still moving forward" tone="cyan" />
+      <MetricCard icon="shield" label="Awaiting review" value={stats.approvals} detail="Human decisions needed" tone="amber" />
+      <MetricCard icon="check" label="Resolved" value={stats.resolved} detail="Validated outcomes" tone="violet" />
     </div>
 
     <div className="dashboard-grid">
@@ -82,6 +83,3 @@ export default function Dashboard({ stats, cases, samples, health, loading, onCr
   </section>;
 }
 
-function Metric({ icon, label, value, detail, tone = "blue" }) {
-  return <div className={`metric-card metric-${tone}`}><span className="metric-icon"><Icon name={icon} size={18} /></span><span className="metric-label">{label}</span><strong>{value}</strong><small>{detail}</small></div>;
-}
