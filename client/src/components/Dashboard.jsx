@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Icon } from "./icons.jsx";
 import { Badge, Button, EmptyState, Eyebrow, Panel, PanelHeader } from "./ui.jsx";
+import LoadingState from "./LoadingState.jsx";
 import { compactId, label, statusSummary } from "./formatters.js";
 
 const stages = [
@@ -10,7 +11,7 @@ const stages = [
   { icon: "trend", title: "Own outcome", detail: "Validate and follow through" }
 ];
 
-export default function Dashboard({ stats, cases, samples, health, onCreate, onSelect }) {
+export default function Dashboard({ stats, cases, samples, health, loading, onCreate, onSelect }) {
   const [question, setQuestion] = useState("");
 
   function submit(event) {
@@ -44,9 +45,9 @@ export default function Dashboard({ stats, cases, samples, health, onCreate, onS
         <p className="panel-intro">Describe a bug, a product idea, or an operational concern. The agent will choose the right path.</p>
         <form className="composer-form" onSubmit={submit}>
           <textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Example: The collection dashboard is showing incorrect numbers…" rows="5" />
-          <div className="composer-footer"><span className="helper"><Icon name="spark" size={14} /> The agent asks only what is missing</span><Button type="submit" icon="arrow" disabled={!question.trim()}>Open case</Button></div>
+          <div className="composer-footer"><span className="helper"><Icon name="spark" size={14} /> The agent asks only what is missing</span>{loading ? <LoadingState label="Opening case" /> : <Button type="submit" icon="arrow" disabled={!question.trim()}>Open case</Button>}</div>
         </form>
-        <div className="sample-grid"><Eyebrow>TRY A SCENARIO</Eyebrow>{samples.map((sample) => <button className="sample-card" key={sample} onClick={() => onCreate(sample)}><span className="sample-icon"><Icon name={sample.includes("productivity") ? "trend" : sample.includes("7 PM") ? "shield" : "pulse"} size={16} /></span><span>{sample}</span><Icon name="arrow" size={15} /></button>)}</div>
+        <div className="sample-grid"><Eyebrow>TRY A SCENARIO</Eyebrow>{samples.map((sample) => <button className="sample-card" disabled={loading} key={sample} onClick={() => onCreate(sample)}><span className="sample-icon"><Icon name={sample.includes("productivity") ? "trend" : sample.includes("7 PM") ? "shield" : "pulse"} size={16} /></span><span>{sample}</span><Icon name="arrow" size={15} /></button>)}</div>
       </Panel>
 
       <Panel className="pulse-panel">
