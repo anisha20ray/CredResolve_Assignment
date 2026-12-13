@@ -1,13 +1,8 @@
 import { Router } from "express";
-import { semanticSearchAvailable, storageMode } from "../../store/index.js";
+import { getHealth } from "../controllers/healthController.js";
 
 const router = Router();
 
-router.get("/", (_req, res) => res.json({
-  ok: true,
-  service: "issuepilot",
-  storage: storageMode,
-  semanticSearch: semanticSearchAvailable
-}));
+router.get("/", getHealth);
 
 export default router;
