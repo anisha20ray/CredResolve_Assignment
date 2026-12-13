@@ -12,8 +12,7 @@ import { executeTool } from "../tools.js";
 import { validateInput } from "../guardrails.js";
 import { canTransition, requireTransition } from "../workflow.js";
 import { invalid, notFound } from "../http/errors.js";
-
-const TICKET_STATUSES = ["OPEN", "IN_PROGRESS", "BLOCKED", "DONE"];
+import { TICKET_STATUSES } from "../domain/caseStatus.js";
 
 function now() {
   return new Date().toISOString();
