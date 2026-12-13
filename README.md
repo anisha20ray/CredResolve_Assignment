@@ -1,24 +1,51 @@
 # IssuePilot
 
-IssuePilot is a no-Docker React and Express platform for autonomous product and engineering operations. A user submits a natural-language issue or requirement, and the agent gathers context, classifies it, searches memory, investigates authorised sandbox evidence, proposes a resolution or PRD, requests approval, validates the result, and continues tracking ownership.
+IssuePilot is an AI-native operations command center for turning incomplete business and engineering requests into owned, reviewable outcomes.
+
+It is aligned to the assignment scenarios: ambiguous bugs, incomplete product requirements, configuration issues that look like bugs, conflicting stakeholder requirements, and failed autonomous resolutions.
+
+The existing behavior contract is preserved: the system gathers context, classifies a request, uses authorised evidence, proposes a resolution or PRD, pauses for approval, validates the result, and keeps ownership visible after the first decision.
+
+## What the system does
+
+```mermaid
+flowchart LR
+    A[User request] --> B[Input guardrail]
+    B --> C[Case service]
+    C --> D[Requirement memory]
+    D --> E[Duplicate search]
+    E --> F{Decision path}
+    F -->|Bug| G[Bug investigation]
+    F -->|Feature| H[PRD workflow]
+    F -->|Configuration| I[Policy workflow]
+    F -->|Unknown| J[Agent orchestration]
+    G --> K[Evidence and artifact]
+    H --> K
+    I --> K
+    J --> K
+    K --> L[Output guardrail]
+    L --> M[Human approval]
+    M --> N[Validation]
+    N --> O{Outcome}
+    O -->|Passed| P[Resolved and remembered]
+    O -->|Failed| Q[Reopened or escalated]
+    P --> R[Follow-ups and tickets]
+    Q --> R
+```
 
 ## Run locally
 
-Requirements: Node.js 20 or newer, PostgreSQL for persistent memory, and `pgvector` for semantic search.
+Requirements: Node.js 20 or newer. PostgreSQL and `pgvector` are optional; the default file store keeps the demo runnable without Docker.
 
 ```powershell
-Set-Location "C:\Users\jaish\OneDrive\Desktop\Assignment"
-git pull origin main
+Set-Location "C:\Users\jaish\OneDrive\Desktop\AnsihaAssignment"
 npm install
 npm run install:all
 if (!(Test-Path ".\server\.env")) { Copy-Item ".\.env.example" ".\server\.env" }
-notepad ".\server\.env"
 npm run dev
 ```
 
-Open the React application at `http://localhost:5173`. The Express API runs at `http://localhost:5000`.
-
-Run the checks:
+Open `http://localhost:5173`. The Express API runs at `http://localhost:5000`.
 
 ```powershell
 npm test --prefix server
@@ -26,281 +53,155 @@ npm run evaluate
 npm run build --prefix client
 ```
 
-## Environment configuration
+## How a request moves through the system
 
-```env
-PORT=5000
-CLIENT_ORIGIN=http://localhost:5173
-
-OPENAI_API_KEY=your_openai_key
-OPENAI_MODEL=gpt-4.1-mini
-OPENAI_EMBEDDING_MODEL=text-embedding-3-small
-OPENAI_EMBEDDING_DIMENSIONS=1536
-
-DATABASE_MODE=postgres
-PGHOST=127.0.0.1
-PGPORT=5432
-PGUSER=postgres
-PGPASSWORD=your_postgres_password
-PGDATABASE=Assignment
-PGPOOL_MAX=10
-
-SEMANTIC_DUPLICATE_THRESHOLD=0.82
-LEXICAL_DUPLICATE_THRESHOLD=0.55
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as React command center
+    participant Route as Express route
+    participant Controller
+    participant Service as Case service
+    participant Agent as Decision engine
+    participant Tools as Sandbox tools
+    participant Store as File/Postgres store
+    User->>UI: Describe a problem
+    UI->>Route: POST /api/cases
+    Route->>Controller: Role check and dispatch
+    Controller->>Service: create(request)
+    Service->>Store: Persist initial case
+    Service->>Agent: Decide with facts and history
+    Agent->>Tools: Execute authorised evidence tools
+    Tools-->>Agent: Evidence and results
+    Agent-->>Service: Structured decision
+    Service->>Store: Persist decision and audit event
+    Service-->>UI: Case, classification, next question
+    User->>UI: Add context or approve
+    UI->>Route: Action endpoint
+    Route->>Controller: Authorise request
+    Controller->>Service: Apply transition
+    Service->>Store: Persist new state and event
+    Service-->>UI: Updated timeline
 ```
 
-If `pgvector` is unavailable, the application still starts with PostgreSQL lexical memory and reports `semanticSearch: false` from `/api/health`.
+## Backend structure
 
-## Complete architecture
+The backend follows `route -> controller -> service -> workflow/agent -> store`.
 
 ```text
-React client
-    │ HTTP/JSON
-    ▼
-Express API
-    │
-    ├── Input guardrails
-    ├── Case services
-    ├── Workflow state machine
-    ├── Agent orchestrator
-    │      ├── OpenAI Responses API
-    │      ├── Structured decision parser
-    │      └── Output guardrails
-    ├── Deterministic workflows
-    │      ├── Bug investigation
-    │      └── Product requirement management
-    ├── Tool registry
-    │      ├── Logs
-    │      ├── API responses
-    │      ├── Sample records
-    │      ├── Source code
-    │      ├── Tests
-    │      └── Knowledge search
-    └── PostgreSQL connection pool
-           ├── Case memory
-           ├── Audit events
-           ├── Follow-ups
-           └── pgvector embeddings
+server/src/
+├── http/
+│   ├── controllers/       # Translate HTTP input to use cases
+│   ├── middleware/        # Error normalization and cross-cutting concerns
+│   ├── routes/            # URL and role wiring only
+│   ├── asyncHandler.js    # Promise-to-Express adapter
+│   └── errors.js          # Typed service errors
+├── services/              # Case use cases and audit orchestration
+├── domain/                # Shared domain status rules
+├── workflows/             # Bug, product, and configuration decisions
+├── memory/                # Requirement facts and duplicate detection
+├── database/              # Pool and SQL schema setup
+├── store/                 # File and PostgreSQL persistence adapters
+├── agent.js               # Structured agent loop and fallback
+├── tools.js               # Authorised sandbox registry
+├── workflow.js            # State machine transitions
+├── guardrails.js          # Input, tool, and output boundaries
+└── app.js                 # Express composition root
 ```
 
-## Client architecture
+| Layer | Owns | Does not own |
+|---|---|---|
+| Route | URL, verb, role middleware | Business logic |
+| Controller | Request-to-use-case translation | Persistence or state rules |
+| Service | Complete case action | Express response details |
+| Workflow | Valid state transitions | Database writes |
+| Agent | Guarded structured decisions | Production changes |
+| Tool registry | Approved sandbox evidence | Arbitrary command execution |
+| Store | Persistence and embeddings | Product meaning |
 
-The React client provides:
+## Frontend structure
 
-- Command-center dashboard
-- New-question text box
-- Case conversation view
-- Classification and confidence panel
-- Evidence and decision timeline
-- Approval and rejection actions
-- Validation and reopening actions
-- Engineering-ticket action
-- Recent cases and case status
-
-The client communicates with Express through `client/src/api.js`. It never calls OpenAI directly; the API key remains on the server.
-It also exposes follow-up creation/completion and ticket status updates so ownership continues after classification.
-
-## Server architecture
-
-The Express server receives requests, validates input, loads case memory, invokes the agent or deterministic workflow, persists decisions, and returns the updated case.
-
-Main workflow:
+The client is organized by feature instead of keeping the dashboard and case workflow in one component.
 
 ```text
-User request
-→ Input guardrail
-→ Case memory retrieval
-→ Duplicate search
-→ Classification
-→ Bug or product workflow
-→ Tool execution
-→ Output guardrail
-→ Approval or escalation
-→ Validation
-→ Resolved, reopened, or escalated
+client/src/
+├── App.jsx                   # Composition and feature selection
+├── api.js                    # JSON API client
+├── hooks/useCaseOperations.js# Case state and action orchestration
+├── components/
+│   ├── AppShell.jsx          # Navigation, header, global errors
+│   ├── Dashboard.jsx         # Metrics, composer, queue, system pulse
+│   ├── CaseWorkspace.jsx     # Conversation, decisions, actions, timeline
+│   ├── ui.jsx                # Shared panels, buttons, badges
+│   ├── icons.jsx             # Consistent inline icon set
+│   └── formatters.js         # Status and date display helpers
+└── styles.css                # Responsive visual system
 ```
 
-The API records request IDs, tool duration/success, actor role, decisions, approvals, corrections, blockers, dependencies, follow-ups, tickets, and status changes. The default demo actor is an operator; production identity should be supplied by an authenticated gateway through the role headers used by the route checks.
+## Workflow state machine
 
-Supported workflow states:
-
-```text
-GATHERING_CONTEXT
-CLASSIFIED
-INVESTIGATING
-PRD_DRAFT
-NEEDS_APPROVAL
-VALIDATING
-RESOLVED
-REOPENED
-ESCALATED
+```mermaid
+stateDiagram-v2
+    [*] --> GATHERING_CONTEXT
+    GATHERING_CONTEXT --> CLASSIFIED
+    CLASSIFIED --> INVESTIGATING
+    CLASSIFIED --> PRD_DRAFT
+    CLASSIFIED --> ESCALATED
+    INVESTIGATING --> NEEDS_APPROVAL
+    INVESTIGATING --> VALIDATING
+    INVESTIGATING --> ESCALATED
+    PRD_DRAFT --> NEEDS_APPROVAL
+    PRD_DRAFT --> ESCALATED
+    NEEDS_APPROVAL --> VALIDATING
+    NEEDS_APPROVAL --> REOPENED
+    NEEDS_APPROVAL --> ESCALATED
+    VALIDATING --> RESOLVED
+    VALIDATING --> REOPENED
+    VALIDATING --> ESCALATED
+    RESOLVED --> REOPENED
+    ESCALATED --> REOPENED
+    REOPENED --> GATHERING_CONTEXT
 ```
 
-## Database architecture
+Invalid transitions are rejected. A failed validation never becomes `RESOLVED`; it reopens or escalates with evidence preserved.
 
-PostgreSQL stores the long-term agent memory:
+## Assignment scenario mapping
 
-| Table | Purpose |
-|---|---|
-| `cases` | Conversations, facts, decisions, actions, artifacts, and follow-ups |
-| `case_events` | Auditable timeline of decisions and actions |
-| `case_embeddings` | Semantic vectors for similarity search |
+| Scenario | Implementation path | Expected behavior |
+|---|---|---|
+| Ambiguous bug | `bugWorkflow.js` + requirement memory | Ask for expected, actual, and affected-user context |
+| Ambiguous requirement | `productWorkflow.js` | Ask for baseline, target, users, and business impact |
+| Incorrect initial classification | `configurationWorkflow.js` | Inspect approved policy and logs before calling it a bug |
+| Conflicting information | Product conflict branch | Preserve both positions and request approval |
+| Failed autonomous resolution | `validate` service use case | Store the test result and reopen or escalate |
 
-The connection pool is configured in `server/src/database/pool.js`. The schema is created during server startup.
+## Evidence, memory, and persistence
 
-## Similarity searching
+The agent can search logs, policy, sample records, APIs, source, tests, and historical knowledge under `sandbox/`. It may propose a fix or pull request, but it never claims that production code changed.
 
-Similarity searching detects duplicate or recurring requests.
+The file store is the default local adapter. PostgreSQL adds durable cases, audit events, and `pgvector` embeddings. Duplicate detection combines semantic similarity, lexical overlap, and negation awareness.
 
-The process is:
+## API surface
 
-```text
-New request
-→ Combine title and user messages
-→ Generate OpenAI embedding
-→ Store vector in PostgreSQL
-→ Search nearest previous vectors
-→ Apply similarity threshold
-→ Check negation and contradiction
-→ Classify as duplicate or new request
-```
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Storage and semantic-search readiness |
+| GET | `/api/cases` | Recent cases |
+| GET | `/api/cases/:id` | Case plus audit timeline |
+| POST | `/api/cases` | Create and classify a case |
+| POST | `/api/cases/:id/messages` | Continue context gathering |
+| POST | `/api/cases/:id/submit-approval` | Request human approval |
+| POST | `/api/cases/:id/approve` | Approve and start validation |
+| POST | `/api/cases/:id/reject` | Reopen for more evidence |
+| POST | `/api/cases/:id/validate` | Run deterministic validation |
+| POST | `/api/cases/:id/tickets` | Create an engineering handoff |
+| PATCH | `/api/cases/:id/tickets/:ticketId` | Update ticket status |
+| POST | `/api/cases/:id/follow-ups` | Add an ownership checkpoint |
+| POST | `/api/cases/:id/follow-ups/:followUpId/complete` | Complete a checkpoint |
 
-The default embedding model is `text-embedding-3-small`. Its 1536-number vector is stored in:
+## Documentation
 
-```sql
-case_embeddings.embedding vector(1536)
-```
-
-PostgreSQL uses pgvector cosine distance for nearest-neighbour searching:
-
-```sql
-ORDER BY embedding <=> query_embedding
-```
-
-The application converts that distance into a similarity score. The default semantic duplicate threshold is `0.82` and the lexical fallback threshold is `0.55`.
-
-Embeddings alone are not trusted blindly. The detector also checks negation words such as `not`, `never`, `unable`, and `failed`, so these are not incorrectly treated as duplicates:
-
-```text
-Customers are receiving WhatsApp messages.
-Customers are not receiving WhatsApp messages.
-```
-
-## Agent tools
-
-The agent can request deterministic tools for:
-
-- Searching application logs
-- Inspecting approved policy configuration
-- Querying sample collection records
-- Reproducing the dashboard mismatch
-- Inspecting the dashboard API response
-- Searching authorised source code
-- Running sandbox validation tests
-- Searching historical knowledge
-- Creating a local pull-request proposal
-
-Tools operate only on files under `sandbox/`. The bug workflow uses these tools to compare expected and actual values, reproduce the issue, identify the stale-cache root cause, prepare a fix proposal, and request human approval.
-
-## Product requirement workflow
-
-For product requests, the agent creates a structured PRD containing:
-
-- Problem statement
-- Affected users
-- Business impact
-- Proposed solution
-- Alternatives
-- Dependencies
-- Edge cases
-- Acceptance criteria
-- Success metrics
-- Open questions
-- Stakeholder approval status
-
-Conflicting stakeholder requirements are preserved as a conflict record instead of silently overwriting earlier decisions.
-
-## Ownership and follow-ups
-
-The API supports:
-
-```text
-POST   /api/cases/:id/submit-approval
-POST   /api/cases/:id/approve
-POST   /api/cases/:id/reject
-POST   /api/cases/:id/validate
-POST   /api/cases/:id/reopen
-POST   /api/cases/:id/tickets
-PATCH  /api/cases/:id/tickets/:ticketId
-POST   /api/cases/:id/follow-ups
-POST   /api/cases/:id/follow-ups/:followUpId/complete
-```
-
-Every action creates an audit event. Failed validation reopens the case instead of marking it resolved.
-
-## Guardrails
-
-Guardrails are applied at three boundaries:
-
-1. Input: rejects empty or oversized requests.
-2. Tools: allows only registered sandbox tools and limits argument size.
-3. Output: prevents unsupported production-change claims and rejects `RESOLVED` without passing validation.
-
-The agent returns a concise evidence-based reasoning summary. It does not expose private chain-of-thought.
-
-## Documentation and limitations
-
-- [`docs/evaluation.md`](docs/evaluation.md) describes the deterministic assignment cases and expected outcomes.
-- [`docs/demo-script.md`](docs/demo-script.md) provides the local end-to-end walkthrough.
-- [`docs/limitations.md`](docs/limitations.md) lists sandbox, OpenAI, pgvector, identity, and integration limitations.
-
-## Folder structure
-
-Descriptions use three words for each major folder.
-
-```text
-issuepilot/
-├── client/                         # React user interface
-│   └── src/                        # Frontend source files
-│       ├── App.jsx                 # Main interface component
-│       ├── api.js                  # Backend request helper
-│       ├── main.jsx                # React application entry
-│       └── styles.css              # Visual design styles
-│
-├── server/                         # Express application server
-│   └── src/                        # Backend source files
-│       ├── database/               # PostgreSQL schema setup
-│       ├── memory/                 # Semantic memory retrieval
-│       ├── store/                  # Persistent data access
-│       ├── workflows/              # Deterministic workflow logic
-│       ├── tests/                  # Backend behavior tests
-│       ├── agent.js                # AI orchestration logic
-│       ├── tools.js                # Sandbox tool registry
-│       ├── guardrails.js           # Boundary validation logic
-│       ├── workflow.js             # Case state transitions
-│       └── app.js                  # Express route configuration
-│
-├── sandbox/                        # Safe mock integrations
-│   ├── logs/                       # Sample application logs
-│   ├── data/                       # Sample database records
-│   ├── api/                        # Sample API responses
-│   ├── source/                     # Sample application source
-│   ├── config/                     # Sample policy configuration
-│   └── knowledge/                  # Historical knowledge documents
-│
-├── tests/evaluation/               # Assignment evaluation suite
-└── docs/                           # Architecture evaluation guides
-```
-
-## Evaluation
-
-Run:
-
-```powershell
-npm run evaluate
-```
-
-The evaluation covers dashboard bug investigation, measured PRD generation, and conflicting stakeholder requirements. Results are written to `tests/evaluation/evaluation-results.json`.
-
-The full suite also checks generic and failed-validation bug paths, configuration-vs-bug classification, incomplete requirements, multi-turn question avoidance, negation-aware duplicate handling, and authorization failures. See [`docs/evaluation.md`](docs/evaluation.md) for the complete scenario script.
-
+- [`docs/architecture.md`](docs/architecture.md) - system boundaries and state machine
+- [`docs/demo-script.md`](docs/demo-script.md) - end-to-end demonstration steps
+- [`docs/evaluation.md`](docs/evaluation.md) - deterministic evaluation scenarios
+- [`docs/limitations.md`](docs/limitations.md) - known limitations and production gaps
