@@ -5,7 +5,9 @@ async function request(path, options = {}) {
     headers: { "Content-Type": "application/json" },
     ...options
   });
-  const body = await response.json();
+  const payload = await response.text();
+  let body = {};
+  try { body = payload ? JSON.parse(payload) : {}; } catch { body = { error: payload }; }
   if (!response.ok) throw new Error(body.error || "Request failed");
   return body;
 }
