@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Icon } from "./icons.jsx";
 import { Badge, Button, EmptyState, Eyebrow, Panel, PanelHeader } from "./ui.jsx";
 import LoadingState from "./LoadingState.jsx";
+import CaseFilters from "./CaseFilters.jsx";
 import { compactId, label, statusSummary } from "./formatters.js";
 
 const stages = [
@@ -13,6 +14,13 @@ const stages = [
 
 export default function Dashboard({ stats, cases, samples, health, loading, onCreate, onSelect }) {
   const [question, setQuestion] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const visibleCases = useMemo(() => cases.filter((item) => {
+    const matchesQuery = !query.trim() || item.title.toLowerCase().includes(query.trim().toLowerCase());
+    const matchesStatus = status === "ALL" || item.status === status;
+    return matchesQuery && matchesStatus;
+  }).slice(0, 6), [cases, query, status]);
 
   function submit(event) {
     event.preventDefault();
@@ -63,7 +71,7 @@ export default function Dashboard({ stats, cases, samples, health, loading, onCr
     <div className="lower-grid">
       <Panel className="queue-panel">
         <PanelHeader eyebrow="WORK QUEUE" title="Recent cases" action={<span className="panel-count">{cases.length} total</span>} />
-        {cases.length ? <div className="case-queue">{cases.slice(0, 6).map((item) => <button className="queue-row" key={item.id} onClick={() => onSelect(item.id)}><span className={`queue-class queue-${item.classification || "pending"}`}><Icon name={item.classification === "feature" ? "trend" : item.classification === "configuration" ? "shield" : "pulse"} size={17} /></span><span className="queue-main"><strong>{item.title}</strong><small>{compactId(item.id)} · {label(item.classification || "gathering context")}</small></span><span className="queue-status"><Badge>{item.status}</Badge><small>{statusSummary(item.status)}</small></span><Icon name="chevron" size={17} className="queue-arrow" /></button>)}</div> : <EmptyState icon="layers" title="Your queue is clear" detail="Open a scenario above to start the first workflow." />}
+        {cases.length ? <><CaseFilters query={query} onQuery={setQuery} status={status} onStatus={setStatus} /><div className="case-queue">{visibleCases.map((item) => <button className="queue-row" key={item.id} onClick={() => onSelect(item.id)}><span className={`queue-class queue-${item.classification || "pending"}`}><Icon name={item.classification === "feature" ? "trend" : item.classification === "configuration" ? "shield" : "pulse"} size={17} /></span><span className="queue-main"><strong>{item.title}</strong><small>{compactId(item.id)} · {label(item.classification || "gathering context")}</small></span><span className="queue-status"><Badge>{item.status}</Badge><small>{statusSummary(item.status)}</small></span><Icon name="chevron" size={17} className="queue-arrow" /></button>)}</div>{!visibleCases.length && <EmptyState icon="search" title="No matching cases" detail="Try another search or clear the status filter." />}</> : <EmptyState icon="layers" title="Your queue is clear" detail="Open a scenario above to start the first workflow." />}
       </Panel>
       <Panel className="method-panel">
         <PanelHeader eyebrow="HOW IT WORKS" title="From signal to outcome" />
