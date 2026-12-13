@@ -7,10 +7,9 @@ This is a short end-to-end demonstration for the local, no-Docker setup.
 From PowerShell:
 
 ```powershell
-Set-Location 'C:\Users\jaish\OneDrive\Desktop\Assignment'
+Set-Location 'C:\Users\jaish\OneDrive\Desktop\AnsihaAssignment'
 npm install
-npm install --prefix server
-npm install --prefix client
+npm run install:all
 npm run dev
 ```
 
@@ -39,6 +38,16 @@ The case becomes a versioned `PRD_DRAFT` with alternatives, dependencies, edge c
 ## Ownership path
 
 In any case, add a follow-up with an optional due date. Create an engineering ticket when a case is escalated or reopened, change its status, and inspect the timeline. Every action is persisted as an auditable case event.
+
+## Configuration and recovery paths
+
+Create a case with:
+
+> The system is not allowing agents to call customers after 7 PM. Please fix this.
+
+Review the approved quiet-hours policy and matching logs. The system should classify this as a configuration issue instead of immediately treating it as a software defect.
+
+For a failed autonomous resolution, use a request that mentions failing tests. The case must preserve the failed validation evidence and reopen or escalate instead of claiming resolution.
 
 ## Deterministic verification
 
